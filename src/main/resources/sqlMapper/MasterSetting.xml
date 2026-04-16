@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cx.workload.mapper.MasterSettingMapper">
+    <!-- ================= RESULT MAP ================= -->
+    <resultMap id="MasterSettingResultMap" type="com.cx.workload.entity.MasterSetting">
+        <id property="id" column="id"/>
+        <result property="groupCode" column="group_code"/>
+        <result property="code" column="code"/>
+        <result property="value" column="value"/>
+        <result property="description" column="description"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <!-- ================= FIND BY ID ================= -->
+    <select id="findById" resultMap="MasterSettingResultMap">
+        SELECT id,
+               group_code,
+               code,
+               value,
+               description,
+               created_at,
+               updated_at
+        FROM master_settings
+        WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <!-- ================= FIND BY CODE (DEPRECATED - code is no longer unique) ================= -->
+    <!--
+    <select id="findByCode" resultMap="MasterSettingResultMap">
+        SELECT
+            id,
+            group_code,
+            code,
+            value,
+            description,
+            created_at,
+            updated_at
+        FROM master_settings
+        WHERE code = #{code} AND deleted_at IS NULL
+    </select>
+    -->
+
+    <!-- ================= FIND BY GROUP CODE ================= -->
+    <select id="findByGroupCode" resultMap="MasterSettingResultMap">
+        SELECT
+            id,
+            group_code,
+            code,
+            value,
+            description,
+            created_at,
+            updated_at
+        FROM master_settings
+        WHERE group_code = #{groupCode} AND deleted_at IS NULL
+        <if test="code != null and code != ''">
+            AND code = #{code}
+        </if>
+        ORDER BY code ASC
+    </select>
+
+    <!-- ================= FIND BY GROUP CODE AND CODE AND VALUE================= -->
+    <select id="findByGroupCodeAndCodeAndValue" resultMap="MasterSettingResultMap">
+        SELECT
+            id,
+            group_code,
+            code,
+            value,
+            description,
+            created_at,
+            updated_at
+        FROM master_settings
+        WHERE group_code = #{groupCode} AND deleted_at IS NULL
+        <if test="code != null and code != ''">
+            AND code ILIKE CONCAT('%', #{code}, '%')
+        </if>
+
+        <if test="value != null and value != ''">
+            AND value ILIKE CONCAT('%', #{value}, '%')
+        </if>
+        ORDER BY code ASC
+    </select>
+
+    <!-- ================= EXISTS BY CODE AND GROUP CODE ================= -->
+    <select id="existsByCodeAndGroupCode" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM master_settings
+            WHERE LOWER(code) = LOWER(#{code})
+              AND LOWER(group_code) = LOWER(#{groupCode})
+              AND deleted_at IS NULL
+            <if test="id != null">
+                AND id != #{id}
+            </if>
+        )
+    </select>
+
+    <!-- ================= INSERT ================= -->
+    <insert id="insert" parameterType="com.cx.workload.entity.MasterSetting">
+        INSERT INTO master_settings
+        (
+            group_code,
+            code,
+            value,
+            description,
+            created_at,
+            updated_at
+        )
+        VALUES
+        (
+            #{groupCode},
+            #{code},
+            #{value},
+            #{description},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- ================= UPDATE ================= -->
+    <update id="update">
+        UPDATE master_settings
+        SET group_code = #{masterSetting.groupCode},
+            code = #{masterSetting.code},
+            value = #{masterSetting.value},
+            description = #{masterSetting.description},
+            updated_at = #{masterSetting.updatedAt}
+        WHERE id = #{masterSetting.id}
+    </update>
+
+    <!-- ================= DELETE ================= -->
+    <update id="deleteById">
+        UPDATE master_settings
+        SET deleted_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- ================= FIND ALL WITH PAGINATION ================= -->
+    <select id="findAll"
+            parameterType="com.cx.workload.domain.request.GetAllMasterSettingRequest"
+            resultMap="MasterSettingResultMap">
+
+        SELECT
+            id,
+            group_code,
+            code,
+            value,
+            description,
+            created_at,
+            updated_at
+        FROM master_settings
+        WHERE deleted_at IS NULL
+
+        <if test="groupCode != null and groupCode != ''">
+            AND group_code ILIKE CONCAT('%', #{groupCode}, '%')
+        </if>
+
+        <if test="code != null and code != ''">
+            AND code ILIKE CONCAT('%', #{code}, '%')
+        </if>
+
+        <if test="value != null and value != ''">
+            AND value ILIKE CONCAT('%', #{value}, '%')
+        </if>
+
+        ORDER BY created_at DESC
+        LIMIT #{size}
+        OFFSET #{page} * #{size}
+
+    </select>
+
+    <!-- ================= COUNT ================= -->
+    <select id="count" resultType="int">
+        SELECT COUNT(*)
+        FROM master_settings
+        WHERE deleted_at IS NULL
+
+        <if test="groupCode != null and groupCode != ''">
+            AND group_code ILIKE CONCAT('%', #{groupCode}, '%')
+        </if>
+
+        <if test="code != null and code != ''">
+            AND code ILIKE CONCAT('%', #{code}, '%')
+        </if>
+
+        <if test="value != null and value != ''">
+            AND value ILIKE CONCAT('%', #{value}, '%')
+        </if>
+    </select>
+</mapper>

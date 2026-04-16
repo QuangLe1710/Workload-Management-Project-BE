@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cx.workload.mapper.ProjectMapper">
+    <!-- ================= RESULT MAP ================= -->
+    <resultMap id="ProjectResultMap" type="com.cx.workload.entity.Project">
+        <id property="id" column="id"/>
+        <result property="code" column="code"/>
+        <result property="name" column="name"/>
+        <result property="token" column="token"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <!-- map the collection of employee projects into the ProjectResultMap -->
+    <resultMap id="ProjectResultMapWithEmployees" type="com.cx.workload.domain.dto.ProjectDto">
+        <id property="id" column="id"/>
+        <result property="code" column="code"/>
+        <result property="name" column="name"/>
+        <result property="token" column="token"/>
+        <result property="teamName" column="teamName"/>
+        <result property="key" column="key"/>
+        <result property="teamId" column="teamId"/>
+        <collection property="employee" ofType="com.cx.workload.domain.dto.EmployeeProjectDto">
+            <id column="pe_id" property="id"/>
+            <result column="pe_employee_id" property="employeeId"/>
+            <result column="pe_project_role" property="projectRole"/>
+            <result column="pe_working_scope" property="workingScope"/>
+            <result column="pe_status" property="status"/>
+            <result column="employee_name" property="employeeName"/>
+            <result column="employeeProjectId" property="employeeProjectId"/>
+        </collection>
+    </resultMap>
+
+    <!-- ================= FIND BY CODE ================= -->
+    <select id="findById" resultMap="ProjectResultMap">
+        SELECT id,
+               code,
+               name,
+               token,
+               created_at,
+               updated_at
+        FROM projects
+        WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <!-- ================= EXISTS ================= -->
+    <select id="existsByCode" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM projects
+        WHERE LOWER(code) = LOWER(#{code}) AND deleted_at IS NULL
+        <if test="id != null and id != ''">
+            AND id != #{id}
+        </if>
+        )
+    </select>
+
+    <!-- ================= EXISTS BY KEY ================= -->
+    <select id="existsByKey" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM projects
+        WHERE LOWER("key") = LOWER(#{key}) AND deleted_at IS NULL
+        <if test="id != null and id != ''">
+            AND id != #{id}
+        </if>
+        )
+    </select>
+
+    <!-- ================= INSERT ================= -->
+    <insert id="insert" parameterType="com.cx.workload.entity.Project" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO projects
+            (
+            code,
+            name,
+            token,
+            key,
+            team_id,
+            created_at,
+            updated_at
+            )
+        VALUES
+            (
+            #{code},
+            #{name},
+            #{token},
+            #{key},
+            #{teamId},
+            #{createdAt},
+            #{updatedAt}
+            )
+    </insert>
+
+    <select id="insertAndGetId" parameterType="com.cx.workload.entity.Project" resultType="java.lang.Long">
+        INSERT INTO projects (code, name, token, created_at, updated_at)
+        VALUES (#{code}, #{name}, #{token}, #{createdAt}, #{updatedAt})
+        RETURNING id
+    </select>
+
+    <!-- ================= UPDATE ================= -->
+    <update id="update">
+        UPDATE projects
+        SET code = #{project.code},
+            name = #{project.name},
+            token = #{project.token},
+            key = #{project.key},
+            team_id = #{project.teamId},
+            updated_at = #{project.updatedAt},
+            deleted_at = #{project.deletedAt}
+        WHERE id = #{project.id}
+    </update>
+
+    <!-- ================= FIND ALL WITH PAGINATION ================= -->
+    <select id="findAll"
+            parameterType="com.cx.workload.domain.request.GetAllProjectRequest"
+            resultMap="ProjectResultMap">
+
+        SELECT
+            id,
+            code,
+            name,
+            token,
+            created_at,
+            updated_at
+        FROM projects
+        WHERE deleted_at is NULL
+
+        <if test="code != null and code != ''">
+            AND code ILIKE CONCAT('%', #{code}, '%')
+        </if>
+
+        <if test="name != null and name != ''">
+            AND name ILIKE CONCAT('%', #{name}, '%')
+        </if>
+
+        ORDER BY created_at DESC
+        <if test="isPaging">
+            LIMIT #{size}
+            OFFSET #{page} * #{size}
+        </if>
+
+    </select>
+
+    <!-- ================= FIND ALL WITH EMPLOYEES ================= -->
+    <select id="findAllWithEmployee"
+            resultMap="ProjectResultMapWithEmployees">
+
+        SELECT
+            p.id,
+            p.code,
+            p.name,
+            p.token,
+            p.key,
+            p.team_id AS teamId,
+            pe.id AS pe_id,
+            pe.employee_id AS pe_employee_id,
+            pe.project_id AS pe_project_id,
+            pe.project_role AS pe_project_role,
+            pe.working_scope AS pe_working_scope,
+            pe.status AS pe_status,
+
+            e.full_name AS employee_name
+        FROM projects p
+                 LEFT JOIN employee_projects pe ON p.id = pe.project_id
+                 LEFT JOIN employees e ON e.id = pe.employee_id
+        WHERE p.deleted_at IS NULL
+    </select>
+
+    <!-- ================= COUNT ================= -->
+    <select id="count" resultType="int" parameterType="com.cx.workload.domain.request.GetAllProjectRequest">
+        SELECT COUNT(p.id)
+        FROM projects p
+        WHERE p.deleted_at IS NULL
+
+        <if test="code != null and code != ''">
+            AND p.code ILIKE CONCAT('%', #{code}, '%')
+        </if>
+
+        <if test="name != null and name != ''">
+            AND p.name ILIKE CONCAT('%', #{name}, '%')
+        </if>
+
+        <if test="teamIdByToken != null and teamIdByToken != 0">
+            AND team_id = #{teamIdByToken}
+        </if>
+
+        <if test="projectId != null">
+            AND p.id = #{projectId}
+        </if>
+
+    </select>
+
+    <select id="findIdByName" resultType="java.lang.Long">
+        SELECT id
+        FROM projects
+        WHERE name = #{name}
+        AND deleted_at IS NULL
+        LIMIT 1
+    </select>
+
+    <select id="findByCode" resultMap="ProjectResultMap">
+        SELECT
+        id,
+        code,
+        name,
+        token,
+        created_at,
+        updated_at
+        FROM projects
+        WHERE code = #{code}
+        AND deleted_at IS NULL
+        LIMIT 1
+    </select>
+
+    <select id="findAllWithTeam" parameterType="com.cx.workload.domain.request.GetAllProjectRequest" resultType="com.cx.workload.domain.response.GetAllProjectResponse">
+        SELECT
+            p.id,
+            p.code,
+            p.name,
+            p.token,
+            p.key,
+            t.name AS teamName,
+            COALESCE(ep.totalEmployees, 0) AS totalEmployees,
+            p.updated_at
+        FROM (
+            SELECT
+                id,
+                code,
+                name,
+                token,
+                "key",
+                team_id,
+                updated_at
+            FROM projects
+            WHERE deleted_at IS NULL
+            <if test="code != null and code != ''">
+                AND code ILIKE CONCAT('%', #{code}, '%')
+            </if>
+            <if test="name != null and name != ''">
+                AND name ILIKE CONCAT('%', #{name}, '%')
+            </if>
+            <if test="teamIdByToken != null and teamIdByToken != 0">
+                AND team_id = #{teamIdByToken}
+            </if>
+            ORDER BY updated_at DESC
+            <if test="isPaging">
+                LIMIT #{size}
+                OFFSET #{page} * #{size}
+            </if>
+        ) p
+        LEFT JOIN teams t ON p.team_id = t.id
+        LEFT JOIN (
+            SELECT project_id, COUNT(DISTINCT employee_id) AS totalEmployees
+            FROM employee_projects
+            GROUP BY project_id
+        ) ep ON p.id = ep.project_id
+        ORDER BY p.updated_at DESC
+    </select>
+
+    <select id="findByIdWithEmployee" resultMap="ProjectResultMapWithEmployees">
+        SELECT
+            p.id,
+            p.code,
+            p.name,
+            p.token,
+            p.key,
+
+            e.id AS pe_id,
+            e.employee_id AS pe_employee_id,
+            pe.id AS employeeProjectId,
+            pe.project_id AS pe_project_id,
+            pe.project_role AS pe_project_role,
+            pe.working_scope AS pe_working_scope,
+            pe.status AS pe_status,
+
+            t.name as teamName,
+            e.full_name AS employee_name
+        FROM projects p
+                 LEFT JOIN teams t ON p.team_id = t.id
+                 LEFT JOIN employee_projects pe ON p.id = pe.project_id
+                 LEFT JOIN employees e ON e.id = pe.employee_id
+        WHERE p.id = #{id} AND p.deleted_at IS NULL
+    </select>
+
+</mapper>

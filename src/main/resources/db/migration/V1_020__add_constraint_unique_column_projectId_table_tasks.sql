@@ -1,0 +1,1 @@
+ALTER TABLE tasks ADD CONSTRAINT unique_project_id UNIQUE (project_id);

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cx.workload.mapper.PositionMapper">
+    <resultMap id="PositionResultMap" type="com.cx.workload.entity.Position">
+        <id column="id" property="id"/>
+        <result column="code" property="code"/>
+        <result column="name" property="name"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="deleted_at" property="deletedAt"/>
+    </resultMap>
+
+    <!-- ================= FIND BY ID ================= -->
+    <select id="findById" resultMap="PositionResultMap">
+        SELECT id, code, name, created_at, updated_at, deleted_at
+        FROM positions
+        WHERE id = #{id} AND deleted_at IS NULL
+        LIMIT 1
+    </select>
+
+    <!-- ================= EXISTS BY CODE ================= -->
+    <select id="existsByCode" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM positions
+            WHERE LOWER(code) = LOWER(#{code}) AND deleted_at IS NULL
+            <if test="id != null">
+                AND id != #{id}
+            </if>
+        )
+    </select>
+
+    <!-- ================= EXISTS BY NAME ================= -->
+    <select id="existsByName" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM positions
+            WHERE LOWER(name) = LOWER(#{name}) AND deleted_at IS NULL
+            <if test="id != null">
+                AND id != #{id}
+            </if>
+        )
+    </select>
+
+    <!-- ================= EXISTS BY ID ================= -->
+    <select id="existsById" resultType="java.lang.Long">
+        SELECT id
+        FROM positions
+        WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <!-- ================= INSERT ================= -->
+    <insert id="insert" parameterType="com.cx.workload.entity.Position" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO positions (code, name, created_at, updated_at)
+        VALUES (#{code}, #{name}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <!-- ================= UPDATE ================= -->
+    <update id="update">
+        UPDATE positions
+        SET code       = #{position.code},
+            name       = #{position.name},
+            updated_at = #{position.updatedAt},
+            deleted_at = #{position.deletedAt}
+        WHERE id = #{position.id}
+    </update>
+
+    <!-- ================= FIND ID BY NAME ================= -->
+    <select id="findIdByName" resultType="java.lang.Long">
+        SELECT id
+        FROM positions
+        WHERE name = #{positionName} AND deleted_at IS NULL
+    </select>
+
+    <!-- ================= FIND NAME BY ID ================= -->
+    <select id="findNameById" resultType="java.lang.String">
+        SELECT name
+        FROM positions
+        WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <!-- ================= FIND ALL ================= -->
+    <select id="findAll" resultMap="PositionResultMap">
+        SELECT
+            p.id,
+            p.code,
+            p.name,
+            p.created_at
+        FROM positions p
+        WHERE p.deleted_at IS NULL
+        ORDER BY p.updated_at DESC
+    </select>
+
+</mapper>

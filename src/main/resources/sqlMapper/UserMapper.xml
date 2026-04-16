@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cx.workload.mapper.UserMapper">
+
+    <!-- ==================== RESULT MAPS ==================== -->
+
+    <resultMap id="UserResultMap" type="com.cx.workload.entity.User">
+        <id     column="id"          property="id"/>
+        <result column="username"    property="username"/>
+        <result column="full_name"   property="fullName"/>
+        <result column="password"    property="password"/>
+        <result column="is_active"   property="isActive"/>
+        <result column="role_id"     property="roleId"/>
+        <result column="team_id"     property="teamId"/>
+        <result column="created_at"  property="createdAt"/>
+        <result column="updated_at"  property="updatedAt"/>
+
+        <association property="role" javaType="com.cx.workload.entity.Role">
+            <id     column="role_id"   property="id"/>
+            <result column="role_code" property="code"/>
+            <result column="role_name" property="name"/>
+        </association>
+
+        <association property="team" javaType="com.cx.workload.entity.Team">
+            <id     column="team_id"   property="id"/>
+            <result column="team_code" property="code"/>
+            <result column="team_name" property="name"/>
+        </association>
+    </resultMap>
+
+    <resultMap id="UserResponseResultMap" type="com.cx.workload.domain.response.UserResponse">
+        <id     column="id"                property="id"/>
+        <result column="username"          property="username"/>
+        <result column="full_name"         property="fullName"/>
+        <result column="is_active"         property="isActive"/>
+        <result column="role_id"           property="roleId"/>
+        <result column="role_code"         property="roleCode"/>
+        <result column="role_name"         property="roleName"/>
+        <result column="team_id"           property="teamId"/>
+        <result column="team_code"         property="teamCode"/>
+        <result column="team_name"         property="teamName"/>
+        <result column="is_team_leader"    property="isTeamLeader"/>
+        <result column="leading_team_name" property="leadingTeamName"/>
+    </resultMap>
+
+    <!-- ==================== BASE SELECT COLUMNS ==================== -->
+
+    <sql id="baseUserSelect">
+        SELECT u.id,
+               u.username,
+               u.full_name,
+               u.password,
+               u.is_active,
+               u.role_id,
+               u.team_id,
+               u.created_at,
+               u.updated_at,
+               r.code  AS role_code,
+               r.name  AS role_name,
+               t.code  AS team_code,
+               t.name  AS team_name
+        FROM users u
+                 LEFT JOIN roles r ON u.role_id = r.id
+                 LEFT JOIN teams t ON u.team_id = t.id AND t.deleted_at IS NULL
+    </sql>
+
+    <!-- ==================== FIND BY USERNAME ==================== -->
+
+    <select id="findByUsername" resultMap="UserResultMap">
+        <include refid="baseUserSelect"/>
+        WHERE u.username = #{username}
+          AND u.deleted_at IS NULL
+    </select>
+
+    <!-- ==================== FIND BY ID ==================== -->
+
+    <select id="findById" resultMap="UserResultMap">
+        <include refid="baseUserSelect"/>
+        WHERE u.id = #{id}
+          AND u.deleted_at IS NULL
+    </select>
+
+    <!-- ==================== EXISTS BY USERNAME ==================== -->
+
+    <select id="existsByUsername" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM users
+            WHERE LOWER(username) = LOWER(#{username})
+        )
+    </select>
+
+    <!-- ==================== FIND ALL (paginated) ==================== -->
+
+    <select id="findAll" resultMap="UserResponseResultMap">
+        SELECT u.id,
+               u.username,
+               u.full_name,
+               u.is_active,
+               u.role_id,
+               u.team_id,
+               r.code  AS role_code,
+               r.name  AS role_name,
+               t.code  AS team_code,
+               t.name  AS team_name,
+               CASE WHEN lt.leader_id IS NOT NULL THEN TRUE ELSE FALSE END AS is_team_leader,
+               lt.name AS leading_team_name
+        FROM users u
+                 LEFT JOIN roles r ON u.role_id = r.id
+                 LEFT JOIN teams t ON u.team_id = t.id AND t.deleted_at IS NULL
+                 LEFT JOIN teams lt ON lt.leader_id = u.id AND lt.deleted_at IS NULL
+        WHERE u.deleted_at IS NULL
+        <if test="username != null and username != ''">
+            AND u.username ILIKE CONCAT('%', #{username}, '%')
+        </if>
+        <if test="fullName != null and fullName != ''">
+            AND unaccent(u.full_name) ILIKE unaccent(CONCAT('%', #{fullName}, '%'))
+        </if>
+        <if test="teamId != null">
+            AND u.team_id = #{teamId}
+        </if>
+        ORDER BY
+        <choose>
+            <when test="sortByRole == 'asc'">r.name ASC</when>
+            <when test="sortByRole == 'desc'">r.name DESC</when>
+            <otherwise>u.id ASC</otherwise>
+        </choose>
+        LIMIT #{size}
+        OFFSET #{page} * #{size}
+    </select>
+
+    <!-- ==================== FIND ALL NON-LEADERS (no pagination) ==================== -->
+
+    <select id="findAllNonLeaders" resultMap="UserResponseResultMap">
+        SELECT u.id,
+               u.username,
+               u.full_name,
+               u.is_active,
+               u.role_id,
+               u.team_id,
+               r.code  AS role_code,
+               r.name  AS role_name,
+               t.code  AS team_code,
+               t.name  AS team_name,
+               FALSE    AS is_team_leader,
+               NULL     AS leading_team_name
+        FROM users u
+                 LEFT JOIN roles r ON u.role_id = r.id
+                 LEFT JOIN teams t ON u.team_id = t.id AND t.deleted_at IS NULL
+        WHERE u.deleted_at IS NULL
+          AND u.is_active = TRUE
+          AND r.code = 'TEAM_LEADER'
+          AND NOT EXISTS (
+              SELECT 1
+              FROM teams lt
+              WHERE lt.leader_id = u.id
+                AND lt.deleted_at IS NULL
+          )
+        ORDER BY u.id ASC
+    </select>
+
+    <!-- ==================== COUNT ==================== -->
+
+    <select id="count" resultType="int">
+        SELECT COUNT(*)
+        FROM users u
+                 LEFT JOIN roles r ON u.role_id = r.id
+                 LEFT JOIN teams t ON u.team_id = t.id AND t.deleted_at IS NULL
+        WHERE u.deleted_at IS NULL
+        <if test="username != null and username != ''">
+            AND u.username ILIKE CONCAT('%', #{username}, '%')
+        </if>
+        <if test="fullName != null and fullName != ''">
+            AND unaccent(u.full_name) ILIKE unaccent(CONCAT('%', #{fullName}, '%'))
+        </if>
+        <if test="teamId != null">
+            AND u.team_id = #{teamId}
+        </if>
+    </select>
+
+    <!-- ==================== INSERT ==================== -->
+
+    <insert id="insert" parameterType="com.cx.workload.entity.User" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO users
+        (
+            username,
+            full_name,
+            password,
+            is_active,
+            role_id,
+            team_id,
+            created_at,
+            updated_at
+        )
+        VALUES
+        (
+            #{username},
+            #{fullName},
+            #{password},
+            #{isActive},
+            #{roleId},
+            #{teamId},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- ==================== UPDATE ==================== -->
+
+    <update id="update">
+        UPDATE users
+        SET full_name  = #{user.fullName},
+            role_id    = #{user.roleId},
+            team_id    = #{user.teamId},
+            is_active  = #{user.isActive},
+            updated_at = #{user.updatedAt}
+        WHERE id = #{user.id}
+          AND deleted_at IS NULL
+    </update>
+
+    <!-- ==================== UPDATE PASSWORD ==================== -->
+
+    <update id="updatePassword" parameterType="com.cx.workload.entity.User">
+        UPDATE users
+        SET password   = #{password},
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+    <!-- ==================== DELETE (soft) ==================== -->
+
+    <update id="deleteById">
+        UPDATE users
+        SET deleted_at = NOW(),
+            updated_at = NOW()
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+</mapper>

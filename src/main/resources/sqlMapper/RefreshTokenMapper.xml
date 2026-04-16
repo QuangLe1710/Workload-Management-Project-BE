@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cx.workload.mapper.RefreshTokenMapper">
+    <resultMap id="RefreshTokenResultMap" type="com.cx.workload.entity.RefreshToken">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="token" property="token"/>
+        <result column="revoked" property="revoked"/>
+        <result column="expiry_date" property="expiryDate"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <select id="findByToken" resultMap="RefreshTokenResultMap">
+        SELECT id,
+               user_id,
+               token,
+               revoked,
+               expiry_date,
+               created_at,
+               updated_at
+        FROM refresh_tokens
+        WHERE token = #{token}
+    </select>
+
+    <select id="findByUserId" resultMap="RefreshTokenResultMap">
+        SELECT id,
+               user_id,
+               token,
+               revoked,
+               expiry_date,
+               created_at,
+               updated_at
+        FROM refresh_tokens
+        WHERE user_id = #{userId}
+          AND revoked = false
+        ORDER BY created_at DESC
+        LIMIT 1
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO refresh_tokens (user_id, token, revoked, expiry_date, created_at, updated_at)
+        VALUES (#{userId}, #{token}, #{revoked}, #{expiryDate}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    </insert>
+
+    <update id="update">
+        UPDATE refresh_tokens
+        SET revoked = #{revoked},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
+
+    <update id="revokeToken">
+        UPDATE refresh_tokens
+        SET revoked = true,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE token = #{token}
+    </update>
+
+    <update id="revokeAllByUserId">
+        UPDATE refresh_tokens
+        SET revoked = true,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = #{userId}
+    </update>
+
+    <delete id="deleteExpiredTokens">
+        DELETE FROM refresh_tokens
+        WHERE expiry_date &lt; #{expiryDate}
+    </delete>
+
+    <select id="isValid" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM refresh_tokens
+        WHERE token = #{token}
+          AND revoked = false
+          AND expiry_date > CURRENT_TIMESTAMP
+    </select>
+
+</mapper>

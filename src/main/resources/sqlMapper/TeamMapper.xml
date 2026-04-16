@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cx.workload.mapper.TeamMapper">
+
+    <!-- ================= RESULT MAP ================= -->
+    <resultMap id="TeamResponseResultMap" type="com.cx.workload.domain.response.TeamResponse">
+        <id     property="id"              column="id"/>
+        <result property="code"            column="code"/>
+        <result property="name"            column="name"/>
+        <result property="description"     column="description"/>
+        <result property="leaderId"        column="leader_id"/>
+        <result property="leaderUsername"  column="leader_username"/>
+    </resultMap>
+
+    <resultMap id="TeamResultMap" type="com.cx.workload.entity.Team">
+        <id     property="id"          column="id"/>
+        <result property="code"        column="code"/>
+        <result property="name"        column="name"/>
+        <result property="description" column="description"/>
+        <result property="leaderId"    column="leader_id"/>
+        <result property="createdAt"   column="created_at"/>
+        <result property="updatedAt"   column="updated_at"/>
+    </resultMap>
+
+    <!-- ================= FIND BY ID ================= -->
+    <select id="findById" resultMap="TeamResponseResultMap">
+        SELECT t.id,
+               t.code,
+               t.name,
+               t.description,
+               t.leader_id,
+               u.username AS leader_username
+        FROM teams t
+                 LEFT JOIN users u ON t.leader_id = u.id AND u.deleted_at IS NULL
+        WHERE t.id = #{id}
+          AND t.deleted_at IS NULL
+    </select>
+
+    <!-- ================= EXISTS BY CODE ================= -->
+    <select id="existsByCode" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM teams
+            WHERE LOWER(code) = LOWER(#{code})
+              AND deleted_at IS NULL
+            <if test="id != null">
+                AND id != #{id}
+            </if>
+        )
+    </select>
+
+    <!-- ================= FIND LEADING TEAM BY USER ID ================= -->
+    <select id="findLeadingTeamByUserId" resultMap="TeamResultMap">
+        SELECT id,
+               code,
+               name,
+               description,
+               leader_id,
+               created_at,
+               updated_at
+        FROM teams
+        WHERE leader_id = #{userId}
+          AND deleted_at IS NULL
+        LIMIT 1
+    </select>
+
+    <!-- ================= INSERT ================= -->
+    <insert id="insert" parameterType="com.cx.workload.entity.Team" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO teams
+        (
+            code,
+            name,
+            description,
+            leader_id,
+            created_at,
+            updated_at
+        )
+        VALUES
+        (
+            #{code},
+            #{name},
+            #{description},
+            #{leaderId},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- ================= UPDATE ================= -->
+    <update id="update">
+        UPDATE teams
+        SET code        = #{team.code},
+            name        = #{team.name},
+            description = #{team.description},
+            leader_id   = #{team.leaderId},
+            updated_at  = #{team.updatedAt}
+        WHERE id = #{team.id}
+    </update>
+
+    <!-- ================= UPDATE LEADER ONLY ================= -->
+    <update id="updateLeader">
+        UPDATE teams
+        SET leader_id  = #{leaderId},
+            updated_at = NOW()
+        WHERE id = #{teamId}
+          AND deleted_at IS NULL
+    </update>
+
+    <!-- ================= SOFT DELETE ================= -->
+    <update id="deleteById">
+        UPDATE teams
+        SET deleted_at = NOW(),
+            leader_id = NULL
+        WHERE id = #{id}
+    </update>
+
+    <!-- ================= FIND ALL WITH PAGINATION ================= -->
+    <select id="findAll"
+            parameterType="com.cx.workload.domain.request.GetAllTeamRequest"
+            resultMap="TeamResponseResultMap">
+        SELECT t.id,
+               t.code,
+               t.name,
+               t.description,
+               t.leader_id,
+               u.username AS leader_username
+        FROM teams t
+                 LEFT JOIN users u ON t.leader_id = u.id AND u.deleted_at IS NULL
+        WHERE t.deleted_at IS NULL
+
+        <if test="name != null and name != ''">
+            AND unaccent(t.name) ILIKE unaccent(CONCAT('%', #{name}, '%'))
+        </if>
+
+        <if test="code != null and code != ''">
+            AND t.code ILIKE CONCAT('%', #{code}, '%')
+        </if>
+
+        ORDER BY t.created_at DESC
+        LIMIT #{size}
+        OFFSET #{page} * #{size}
+    </select>
+
+    <!-- ================= COUNT ================= -->
+    <select id="count" resultType="int">
+        SELECT COUNT(*)
+        FROM teams t
+        WHERE t.deleted_at IS NULL
+
+        <if test="name != null and name != ''">
+            AND unaccent(t.name) ILIKE unaccent(CONCAT('%', #{name}, '%'))
+        </if>
+
+        <if test="code != null and code != ''">
+            AND t.code ILIKE CONCAT('%', #{code}, '%')
+        </if>
+    </select>
+    <!-- ================= FIND LINKED PROJECT CODES ================= -->
+    <select id="findLinkedProjectCodes" resultType="string">
+        SELECT CONCAT(name, ' (', code, ')')
+        FROM projects
+        WHERE team_id = #{teamId}
+          AND deleted_at IS NULL
+        ORDER BY code
+    </select>
+
+    <!-- ================= FIND LINKED EMPLOYEE IDs ================= -->
+    <select id="findLinkedEmployeeIds" resultType="string">
+        SELECT CONCAT(full_name, ' (', employee_id, ')')
+        FROM employees
+        WHERE team_id = #{teamId}
+          AND deleted_at IS NULL
+        ORDER BY employee_id
+    </select>
+
+    <!-- ================= FIND LINKED USERNAMES ================= -->
+    <select id="findLinkedUsernames" resultType="string">
+        SELECT CONCAT(full_name, ' (', username, ')')
+        FROM users
+        WHERE team_id = #{teamId}
+          AND deleted_at IS NULL
+        ORDER BY username
+    </select>
+
+</mapper>

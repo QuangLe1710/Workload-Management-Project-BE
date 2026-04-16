@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cx.workload.mapper.EmployeeProjectMapper">
+
+    <insert id="insertEmployeeProject">
+        INSERT INTO employee_projects (employee_id, project_id, project_role, created_at)
+        SELECT
+            #{employeeId},
+            #{projectId},
+            p.name,
+            NOW()
+        FROM employees e
+        LEFT JOIN positions p ON e.position_id = p.id
+        WHERE e.id = #{employeeId}
+        ON CONFLICT (employee_id, project_id)
+        DO NOTHING
+    </insert>
+
+    <insert id="upsertEmployeeProjectBatch" parameterType="java.util.Map">
+        INSERT INTO employee_projects (employee_id, project_id, project_role, working_scope, status, created_at, updated_at)
+        VALUES
+        <foreach collection="items" item="it" separator=",">
+            (#{it.employeeId}, #{projectId}, #{it.projectRole}, #{it.workingScopeStr}, #{it.employeeStatusStr}, NOW(), NOW())
+        </foreach>
+        ON CONFLICT (employee_id, project_id)
+        DO UPDATE SET
+            project_role = EXCLUDED.project_role,
+            working_scope = EXCLUDED.working_scope,
+            status = EXCLUDED.status,
+            updated_at = NOW();
+    </insert>
+
+    <update id="updateEmployeeProjectById">
+        UPDATE employee_projects
+        SET project_role = #{projectRole},
+            working_scope = #{workingScope},
+            status = #{status},
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="countByEmployeeAndProject" resultType="int">
+        SELECT COUNT(*)
+        FROM employee_projects
+        WHERE employee_id = #{employeeId} AND project_id = #{projectId}
+    </select>
+
+    <select id="existsByEmployeeIdAndProjectId" resultType="boolean">
+        SELECT EXISTS (
+        SELECT 1
+        FROM employee_projects
+        WHERE employee_id = #{employeeId}
+        AND project_id = #{projectId}
+        )
+    </select>
+
+    <select id="findIdsByProjectId" resultType="long">
+        SELECT id
+        FROM employee_projects
+        WHERE project_id = #{projectId}
+        AND deleted_at IS NULL
+    </select>
+
+    <delete id="deleteByIds">
+        DELETE FROM employee_projects
+        WHERE id IN
+        <foreach collection="ids" item="it" open="(" separator="," close=")">
+            #{it}
+        </foreach>
+    </delete>
+
+    <select id="findProjectNamesByEmployeeId" resultType="java.lang.String">
+        SELECT p.name
+        FROM employee_projects ep
+        INNER JOIN projects p ON ep.project_id = p.id
+        WHERE ep.employee_id = #{employeeId}
+        AND p.deleted_at IS NULL
+    </select>
+
+</mapper>

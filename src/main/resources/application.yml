@@ -1,0 +1,108 @@
+server:
+  port: ${SERVER_PORT:8386}
+  servlet:
+    context-path: ${SERVICE_PATH:/workload}
+
+spring:
+  application:
+    name: ${SERVICE_NAME:workload}
+    version: ${VERSION:0.0.1}
+  profiles:
+    active: ${ENV:default}
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: false
+  http:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+  # Jackson's serialization options
+#  jackson:
+#    serialization:
+#      WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS: false
+#    deserialization:
+#      READ_DATE_TIMESTAMPS_AS_NANOSECONDS: false
+#
+#    date-format: yyyy-MM-dd'T'HH:mm:ss
+#    default-property-inclusion: non_null
+#    time-zone: Asia/Ho_Chi_Minh
+
+  # Swagger config (feature toggle + basic metadata)
+  swagger:
+    enable: ${ENABLE_SWAGGER:true}
+    title: Workload
+    description: Service for Asset management
+    resource-pkg: com.cx.workload
+
+  sql:
+    init:
+      mode: never
+
+  datasource:
+    url: ${POSTGRES_URI:jdbc:postgresql://localhost:5432/work_load}
+    username: ${POSTGRES_USER:workload}
+    password: ${POSTGRES_PASSWORD:WorkLoad6868}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-timeout: ${HIKARI_CONNECTION_POOL:20000}
+      maximum-pool-size: ${HIKARI_POOL_SIZE:20}
+
+  # Flyway configuration
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+    validate-on-migrate: true
+    out-of-order: false
+    clean-disabled: true
+
+  # Servlet multipart settings
+  servlet:
+    multipart:
+      enabled: true
+      file-size-threshold: 2KB
+      max-file-size: ${MAX_FILE_SIZE:10MB}
+      max-request-size: ${MAX_FILE_SIZE:21MB}
+
+mybatis:
+  mapper-locations: classpath:sqlMapper/*.xml
+  type-aliases-package: com.cx.workload.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    default-fetch-size: 100
+    default-statement-timeout: 30
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+workload:
+  jwt:
+    secret: ${JWT_SECRET:Y2m8l2nLvABawVAX62RygaQZeoOPM3D51DdxeO9kBHE=}
+    expiration: 300000000
+    refreshSecret: ${JWT_REFRESH_SECRET:T6CdxjQEwS5d0MAVECKY1Fy8msIhGhPAAv72M8NrSc4NN4+8hzMyYaTrsJ/KwVJr6r8/+llIS+udCiwnQoS0mQ==}
+    refreshExpiration: 604800000
+  login:
+    maxAttempts: 5
+    blockTimeMs: 300000
+    resetTimeMs: 60000
+  scheduler:
+    crawl_jira_tasks:
+      cron: ${CRAWL_JIRA_TASKS_CRON:0 0 8 * * *}
+
+logging:
+  level:
+    org:
+      springframework:
+        security: DEBUG
+    org.mybatis: DEBUG
+    java.sql: DEBUG
+    com.cx.workload.mapper: DEBUG

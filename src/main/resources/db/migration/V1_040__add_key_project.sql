@@ -1,0 +1,2 @@
+ALTER TABLE projects
+ADD COLUMN key VARCHAR(100);

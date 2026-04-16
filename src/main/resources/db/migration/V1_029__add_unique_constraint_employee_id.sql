@@ -1,0 +1,1 @@
+ALTER TABLE public.employees ADD CONSTRAINT uq_employee_id UNIQUE (employee_id);

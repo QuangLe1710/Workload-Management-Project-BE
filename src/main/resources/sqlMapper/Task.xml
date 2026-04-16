@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cx.workload.mapper.TaskMapper">
+    <insert id="insert" parameterType="com.cx.workload.entity.Task" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO tasks (
+            project_id,
+            code,
+            title,
+            point,
+            employee_id,
+            complete_date,
+            url,
+            is_error,
+            deleted_at,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{projectId},
+            #{code},
+            #{title},
+            #{point},
+            #{employeeId},
+            #{completeDate},
+            #{url},
+            #{isError},
+            #{deletedAt},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <select id="findByProjectIdAndCode" parameterType="map" resultType="com.cx.workload.entity.Task">
+        SELECT *
+        FROM tasks
+        WHERE project_id = #{projectId} AND code = #{code} AND deleted_at IS NULL
+        LIMIT 1
+    </select>
+
+    <update id="update" parameterType="com.cx.workload.entity.Task">
+        UPDATE tasks
+        SET title = #{title},
+            point = #{point},
+            employee_id = #{employeeId},
+            complete_date = #{completeDate},
+            url = #{url},
+            is_error = #{isError},
+            updated_at = #{updatedAt}
+        WHERE project_id = #{projectId} AND code = #{code}
+    </update>
+
+    <select id="findAll"
+            parameterType="com.cx.workload.domain.request.GetAllTaskRequest"
+            resultType="com.cx.workload.domain.dto.TaskDto">
+
+        SELECT
+            t.id,
+            t.project_id AS projectId,
+            t.code,
+            t.title,
+            t.point,
+            t.employee_id AS employeeId,
+            t.complete_date AS completeDate,
+            p.code AS projectCode,
+            p.name AS projectName,
+            e.full_name AS employeeName
+        FROM tasks t
+        LEFT JOIN projects p ON p.id = t.project_id
+        LEFT JOIN employees e ON e.id = t.employee_id
+        WHERE t.deleted_at IS NULL
+
+        <if test="projectIds != null and projectIds.size() > 0">
+            AND t.project_id IN
+            <foreach collection="projectIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+
+        <if test="employeeIds != null and employeeIds.size() > 0">
+            AND t.employee_id IN
+            <foreach collection="employeeIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+
+        <if test="startTime != null">
+            AND t.complete_date &gt;= #{startTime}
+        </if>
+
+        <if test="code != null and code != ''">
+            AND t.code = #{code}
+        </if>
+
+        <if test="projectId != null">
+            AND t.project_id = #{projectId}
+        </if>
+
+        ORDER BY t.created_at DESC
+        <if test="page != 0 and size != 0">
+            LIMIT #{size}
+            OFFSET ${page * size}
+        </if>
+    </select>
+
+    <!-- ================= COUNT ================= -->
+    <select id="count"
+            parameterType="com.cx.workload.domain.request.GetAllTaskRequest"
+            resultType="int">
+
+        SELECT COUNT(*)
+        FROM tasks t
+        WHERE t.deleted_at IS NULL
+
+        <if test="projectIds != null and projectIds.size() > 0">
+            AND t.project_id IN
+            <foreach collection="projectIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+
+        <if test="employeeIds != null and employeeIds.size() > 0">
+            AND t.employee_id IN
+            <foreach collection="employeeIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+
+        <if test="startTime != null">
+            AND t.complete_date &gt;= #{startTime}
+        </if>
+
+        <if test="endTime != null">
+            AND t.complete_date &lt;= #{endTime}
+        </if>
+
+    </select>
+    <select id="findAllDefault" resultType="com.cx.workload.entity.Task">
+        SELECT
+            t.id,
+            t.project_id AS projectId,
+            t.code,
+            t.title,
+            t.point,
+            t.employee_id AS employeeId,
+            t.complete_date AS completeDate,
+            p.code AS projectCode,
+            p.name AS projectName,
+            e.full_name AS employeeName
+        FROM tasks t
+    </select>
+
+    <update id="softDeleteByProjectId" parameterType="long">
+        UPDATE tasks
+        SET deleted_at = NOW(),
+            updated_at = NOW()
+        WHERE project_id = #{projectId}
+        AND deleted_at IS NULL
+    </update>
+
+    <select id="countByProjectId" resultType="int">
+        SELECT COUNT(*)
+        FROM tasks
+        WHERE project_id = #{projectId}
+        AND deleted_at IS NULL
+    </select>
+
+    <select id="findTaskCodesByEmployeeId" resultType="java.lang.String">
+        SELECT t.code
+        FROM tasks t
+        WHERE t.employee_id = #{employeeId}
+        AND t.deleted_at IS NULL
+    </select>
+
+    <select id="getRecentCompletedTasks"
+            parameterType="com.cx.workload.domain.request.GetDashboardRequest"
+            resultType="com.cx.workload.domain.dto.RecentTaskDto">
+        SELECT
+            p.name AS projectName,
+            t.title AS title
+        FROM tasks t
+        LEFT JOIN projects p ON t.project_id = p.id AND p.deleted_at IS NULL
+        LEFT JOIN employees e ON t.employee_id = e.id AND e.deleted_at IS NULL
+        LEFT JOIN teams tm ON e.team_id = tm.id AND tm.deleted_at IS NULL
+        WHERE t.deleted_at IS NULL
+        AND t.is_error = FALSE
+        AND t.complete_date IS NOT NULL
+
+        <if test="startTime != null">
+            AND t.complete_date &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND t.complete_date &lt;= #{endTime}
+        </if>
+
+        <if test="projectId != null">
+            AND t.project_id = #{projectId}
+        </if>
+
+        <if test="teamId != null">
+            AND tm.id = #{teamId}
+        </if>
+        ORDER BY t.complete_date DESC
+        LIMIT 5
+    </select>
+
+    <select id="getWeeklyPerformances"
+            parameterType="com.cx.workload.domain.request.GetDashboardRequest"
+            resultType="com.cx.workload.domain.dto.WeeklyPerformanceDto">
+
+        SELECT
+            week,
+            tasks,
+            points
+            FROM (
+            SELECT
+            TO_CHAR(DATE_TRUNC('week', t.complete_date), 'DD/MM/YYYY') || ' - ' || TO_CHAR(DATE_TRUNC('week', t.complete_date) + INTERVAL '6 days', 'DD/MM/YYYY') AS week,
+            COUNT(t.id) AS tasks,
+            COALESCE(SUM(t.point), 0) AS points,
+            DATE_TRUNC('week', t.complete_date) AS sort_date
+        FROM tasks t
+        LEFT JOIN projects p ON t.project_id = p.id AND p.deleted_at IS NULL
+        LEFT JOIN employees e ON t.employee_id = e.id AND e.deleted_at IS NULL
+        LEFT JOIN teams tm ON e.team_id = tm.id AND tm.deleted_at IS NULL
+        WHERE t.deleted_at IS NULL
+        AND t.is_error = FALSE
+        AND t.complete_date IS NOT NULL
+
+        <if test="startTime != null">
+            AND t.complete_date &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND t.complete_date &lt;= #{endTime}
+        </if>
+
+        <if test="projectId != null">
+            AND t.project_id = #{projectId}
+        </if>
+
+        <if test="teamId != null">
+            AND tm.id = #{teamId}
+        </if>
+
+        GROUP BY DATE_TRUNC('week', t.complete_date)
+        ORDER BY sort_date DESC
+        LIMIT 4
+        ) AS latest_4_weeks
+
+        ORDER BY sort_date ASC
+
+    </select>
+
+</mapper>

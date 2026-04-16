@@ -1,0 +1,2 @@
+ALTER TABLE tasks DROP CONSTRAINT IF EXISTS unique_project_id;
+ALTER TABLE tasks DROP CONSTRAINT IF EXISTS uq_task_code;
